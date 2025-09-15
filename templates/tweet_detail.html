@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Tweet Detail - {{ tweet.user }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <!-- Back Button -->
+        <div class="mb-3">
+            <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i>Back to Dashboard
+            </a>
+        </div>
+
+        <!-- Tweet Detail Card -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-twitter me-2"></i>Tweet Details
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- User Info -->
+                <div class="d-flex mb-4">
+                    {% if tweet.profile_img %}
+                    <img src="{{ tweet.profile_img }}" class="rounded-circle me-3" 
+                         width="64" height="64" alt="Profile">
+                    {% else %}
+                    <div class="rounded-circle me-3 bg-secondary d-flex align-items-center justify-content-center" 
+                         style="width: 64px; height: 64px;">
+                        <i class="fas fa-user text-white fa-2x"></i>
+                    </div>
+                    {% endif %}
+                    
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center mb-1">
+                            <h4 class="mb-0 me-2">{{ tweet.user }}</h4>
+                            {% if tweet.verified %}
+                            <i class="fas fa-check-circle text-primary fa-lg"></i>
+                            {% endif %}
+                        </div>
+                        <p class="text-muted mb-1">{{ tweet.handle }}</p>
+                        <small class="text-muted">
+                            <i class="fas fa-users me-1"></i>{{ tweet.followers_cnt }} followers • 
+                            {{ tweet.following_cnt }} following
+                        </small>
+                    </div>
+                </div>
+
+                <!-- Tweet Content -->
+                <div class="mb-4">
+                    <p class="fs-5 mb-3">{{ tweet.content }}</p>
+                    
+                    <div class="text-muted">
+                        <i class="fas fa-calendar-alt me-1"></i>
+                        {{ tweet.date_time.strftime('%B %d, %Y at %I:%M %p') if tweet.date_time else 'Date not available' }}
+                    </div>
+                </div>
+
+                <!-- Engagement Metrics -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <i class="fas fa-reply text-info fa-2x mb-2"></i>
+                                <h5 class="mb-0">{{ tweet.reply_cnt }}</h5>
+                                <small class="text-muted">Replies</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <i class="fas fa-retweet text-success fa-2x mb-2"></i>
+                                <h5 class="mb-0">{{ tweet.retweet_cnt }}</h5>
+                                <small class="text-muted">Retweets</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <i class="fas fa-heart text-danger fa-2x mb-2"></i>
+                                <h5 class="mb-0">{{ tweet.like_cnt }}</h5>
+                                <small class="text-muted">Likes</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-light">
+                            <div class="card-body text-center">
+                                <i class="fas fa-chart-bar text-primary fa-2x mb-2"></i>
+                                <h5 class="mb-0">{{ tweet.analytics_cnt }}</h5>
+                                <small class="text-muted">Views</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hashtags and Mentions -->
+                {% if tweet.tags or tweet.mentions %}
+                <div class="row mb-4">
+                    {% if tweet.tags %}
+                    <div class="col-md-6">
+                        <h6 class="mb-3">
+                            <i class="fas fa-hashtag me-1"></i>Hashtags
+                        </h6>
+                        <div>
+                            {% for tag in tweet.tags %}
+                            <span class="badge bg-primary me-2 mb-2">{{ tag }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    {% if tweet.mentions %}
+                    <div class="col-md-6">
+                        <h6 class="mb-3">
+                            <i class="fas fa-at me-1"></i>Mentions
+                        </h6>
+                        <div>
+                            {% for mention in tweet.mentions %}
+                            <span class="badge bg-secondary me-2 mb-2">{{ mention }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- Emojis -->
+                {% if tweet.emojis %}
+                <div class="mb-4">
+                    <h6 class="mb-3">
+                        <i class="fas fa-smile me-1"></i>Emojis Used
+                    </h6>
+                    <div>
+                        {% for emoji in tweet.emojis %}
+                        <span class="badge bg-light text-dark me-2 mb-2">{{ emoji }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Tweet Metadata -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="mb-3">
+                            <i class="fas fa-info-circle me-1"></i>Tweet Information
+                        </h6>
+                        <table class="table table-sm">
+                            <tr>
+                                <td><strong>Tweet ID:</strong></td>
+                                <td>{{ tweet.tweet_id }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>User ID:</strong></td>
+                                <td>{{ tweet.user_id or 'N/A' }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Search Query:</strong></td>
+                                <td>{{ tweet.search_query }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Search Type:</strong></td>
+                                <td>{{ tweet.search_type.title() }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Scraped At:</strong></td>
+                                <td>{{ tweet.scraped_at.strftime('%Y-%m-%d %H:%M:%S') if tweet.scraped_at else 'N/A' }}</td>
+                            </tr>
+                        </table>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <h6 class="mb-3">
+                            <i class="fas fa-external-link-alt me-1"></i>External Links
+                        </h6>
+                        {% if tweet.tweet_link %}
+                        <a href="{{ tweet.tweet_link }}" target="_blank" class="btn btn-outline-primary btn-sm mb-2 d-block">
+                            <i class="fas fa-external-link-alt me-1"></i>View Original Tweet
+                        </a>
+                        {% endif %}
+                        
+                        <a href="https://twitter.com/{{ tweet.handle.replace('@', '') }}" target="_blank" 
+                           class="btn btn-outline-info btn-sm d-block">
+                            <i class="fas fa-user me-1"></i>View User Profile
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

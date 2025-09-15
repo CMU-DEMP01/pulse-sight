@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Social Media Monitoring{% endblock %}
+
+
+{% block content %}
+<div class="row">
+    <!-- Controls Panel -->
+    <div class="col-12 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-filter me-2"></i>Filters & Controls
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <!-- Date filters removed: scraping always runs without since/until restrictions -->
+                    <div class="col-md-3">
+                        <label for="searchFilter" class="form-label">Search</label>
+                        <input type="text" class="form-control" id="searchFilter" placeholder="Search tweets..." onkeyup="filterTweets()">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="exportBtn" class="form-label">&nbsp;</label>
+                        <div>
+                            <button class="btn btn-success" onclick="exportData()">
+                                <i class="fas fa-download me-1"></i>Export Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top-level Summary Cards -->
+    <div class="col-12 mb-4">
+        <div class="row" id="analyticsCards">
+            <!-- Analytics summary cards will be inserted here by JS -->
+        </div>
+    </div>
+
+    <!-- Two Analytics Widgets (Charts) -->
+    <div class="col-12 mb-4">
+        <div class="row">
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">Tweet Volume Over Time</h6>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="tweetsChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">Engagement Over Time</h6>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="engagementChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Additional Charts Row -->
+    <div class="col-12 mb-4">
+        <div class="row">
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">Top Hashtags</h6>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="hashtagsChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="card-title mb-0">Sentiment Distribution</h6>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="sentimentChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Jobs -->
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-tasks me-2"></i>Recent Scraping Jobs
+                </h6>
+            </div>
+            <div class="card-body">
+                <div id="jobsList">
+                    {% for job in jobs %}
+                <div class="d-flex align-items-center mb-3 p-2 rounded border-start border-3 
+                    {% if job.status == 'completed' %}border-success bg-light-success
+                    {% elif job.status == 'failed' %}border-danger bg-light-danger
+                    {% elif job.status == 'running' %}border-warning bg-light-warning
+                    {% else %}border-secondary bg-light{% endif %}" data-job-id="{{ job.id }}">
+                    <div class="flex-grow-1">
+                            <div class="fw-bold">{{ job.search_query }}</div>
+                            <small class="text-muted">
+                                {{ job.search_type.title() }} • 
+                                {{ job.created_at.strftime('%Y-%m-%d %H:%M') }}
+                            </small>
+                            {% if job.status == 'completed' %}
+                            <div class="text-success mt-1">
+                                <i class="fas fa-check-circle me-1"></i>
+                                {{ job.total_tweets }} tweets
+                            </div>
+                            {% elif job.status == 'failed' %}
+                            <div class="text-danger mt-1">
+                                <i class="fas fa-exclamation-circle me-1"></i>
+                                {{ job.error_message[:50] }}...
+                            </div>
+                            {% elif job.status == 'running' %}
+                            <div class="text-warning mt-1">
+                                <i class="fas fa-spinner fa-spin me-1"></i>
+                                {{ job.progress }} tweets scraped
+                            </div>
+                            {% endif %}
+                        </div>
+                            <div class="ms-3">
+                                {% if job.id %}
+                                    {% if job.status == 'running' or job.status == 'pending' %}
+                                        <button class="btn btn-sm btn-outline-danger me-1" onclick="cancelJob({{ job.id }})"> <i class="fas fa-stop me-1"></i>Cancel</button>
+                                    {% else %}
+                                        <button class="btn btn-sm btn-outline-secondary" onclick="deleteJob({{ job.id }})"> <i class="fas fa-trash me-1"></i>Delete</button>
+                                    {% endif %}
+                                {% else %}
+                                    <button class="btn btn-sm btn-outline-secondary" disabled> <i class="fas fa-trash me-1"></i>No ID</button>
+                                {% endif %}
+                            </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tweets Feed -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-twitter me-2"></i>Recent Tweets
+                </h6>
+            </div>
+            <div class="card-body">
+                <div id="tweetsContainer">
+                    {% for tweet in tweets %}
+                    <div class="tweet-card mb-3 p-3 border rounded cursor-pointer" 
+                         onclick="showTweetDetail({{ tweet.id }})">
+                        <div class="d-flex">
+                            {% if tweet.profile_img %}
+                            <img src="{{ tweet.profile_img }}" class="rounded-circle me-3" 
+                                 width="48" height="48" alt="Profile">
+                            {% else %}
+                            <div class="rounded-circle me-3 bg-secondary d-flex align-items-center justify-content-center" 
+                                 style="width: 48px; height: 48px;">
+                                <i class="fas fa-user text-white"></i>
+                            </div>
+                            {% endif %}
+                            
+                            <div class="flex-grow-1">
+                                <div class="d-flex align-items-center mb-1">
+                                    <strong class="me-2">{{ tweet.user }}</strong>
+                                    {% if tweet.verified %}
+                                    <i class="fas fa-check-circle text-primary me-2"></i>
+                                    {% endif %}
+                                    <span class="text-muted">{{ tweet.handle }}</span>
+                                    <span class="text-muted ms-auto">
+                                        {{ tweet.date_time.strftime('%Y-%m-%d %H:%M') if tweet.date_time else '' }}
+                                    </span>
+                                </div>
+                                
+                                <p class="mb-2">
+                                    {% if tweet.content %}
+                                        {{ tweet.content[:200] }}{% if tweet.content|length > 200 %}...{% endif %}
+                                    {% else %}
+                                        <span class="text-muted">(No content)</span>
+                                    {% endif %}
+                                </p>
+                                
+                                <div class="d-flex align-items-center text-muted small">
+                                    <span class="me-3">
+                                        <i class="fas fa-reply me-1"></i>{{ tweet.reply_cnt }}
+                                    </span>
+                                    <span class="me-3">
+                                        <i class="fas fa-retweet me-1"></i>{{ tweet.retweet_cnt }}
+                                    </span>
+                                    <span class="me-3">
+                                        <i class="fas fa-heart me-1"></i>{{ tweet.like_cnt }}
+                                    </span>
+                                    
+                                    {% if tweet.tags %}
+                                    <div class="ms-auto">
+                                        {% for tag in tweet.tags[:3] %}
+                                        <span class="badge bg-primary me-1">{{ tag }}</span>
+                                        {% endfor %}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                {% if not tweets %}
+                <div class="text-center py-5">
+                    <i class="fas fa-twitter fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">No tweets found</h5>
+                    <p class="text-muted">Start a new scraping job to collect data</p>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#scrapingModal">
+                        <i class="fas fa-plus me-1"></i>Start Scraping
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+    // Initialize charts and analytics on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        initializeCharts();
+        updateAnalytics();
+    });
+
+    function showTweetDetail(tweetId) {
+        window.location.href = `/tweet/${tweetId}`;
+    }
+
+    function filterTweets() {
+        const searchTerm = document.getElementById('searchFilter').value.toLowerCase();
+        const tweetCards = document.querySelectorAll('.tweet-card');
+        
+        tweetCards.forEach(card => {
+            const tweetText = card.textContent.toLowerCase();
+            if (tweetText.includes(searchTerm)) {
+                card.style.display = 'block';
+            } else {
+                card.style.display = 'none';
+            }
+        });
+    }
+
+    function exportData() {
+    // Export all data (no date filtering)
+    window.location.href = '/export_data';
+    }
+
+    // Replace polling with Server-Sent Events (SSE)
+    const analyticsUrl = '/analytics_data';
+    function fetchAndUpdateAnalytics() {
+        fetch(analyticsUrl)
+            .then(response => response.json())
+            .then(data => {
+                // Update analytics cards if needed
+                // (existing updateAnalytics() uses this endpoint internally)
+                initializeCharts();
+                // Optionally call any other UI update functions
+            })
+            .catch(err => console.log('Analytics fetch failed:', err));
+    }
+
+    // Try to use EventSource for push updates
+    if (window.EventSource) {
+        const es = new EventSource('/events');
+        es.addEventListener('message', function(e) {
+            try {
+                const payload = JSON.parse(e.data);
+                // when payload indicates an update, refresh analytics
+                if (payload && payload.updated) {
+                    fetchAndUpdateAnalytics();
+                }
+            } catch (err) {
+                // Not JSON (e.g., keepalive), ignore
+            }
+        });
+
+        es.addEventListener('open', function() {
+            // initial fetch
+            fetchAndUpdateAnalytics();
+        });
+
+        es.addEventListener('error', function(ev) {
+            console.log('SSE connection error, falling back to polling');
+            // fallback to occasional polling if SSE fails
+            setInterval(fetchAndUpdateAnalytics, 15000);
+            es.close();
+        });
+    } else {
+        // Browser doesn't support SSE, fallback to polling at a lower rate
+        fetchAndUpdateAnalytics();
+        setInterval(fetchAndUpdateAnalytics, 15000);
+    }
+</script>
+{% endblock %}
