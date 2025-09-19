@@ -37,7 +37,7 @@ import requests
 # ----------------------------------------------------------------------
 # Progress helper (unchanged)
 # ----------------------------------------------------------------------
-class Progress:
+class Progress():
     def __init__(self, current, total) -> None:
         self.current = current
         self.total = total

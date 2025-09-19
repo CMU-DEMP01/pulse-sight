@@ -14,9 +14,22 @@ from collections import Counter
 # --------------------  DASHBOARD  --------------------
 @app.route('/')
 def dashboard():
-    tweets = Tweet.query.order_by(Tweet.scraped_at.desc()).limit(50).all()
+    # Get page number from query params (?page=2), default to 1
+    page = request.args.get('page', 1, type=int)
+
+    # Paginate tweets (20 per page, newest first)
+    tweets = Tweet.query.order_by(Tweet.scraped_at.desc()).paginate(
+        page=page, per_page=20, error_out=False
+    )
+
+    # Recent jobs remain limited to 10 (no pagination)
     recent_jobs = ScrapingJob.query.order_by(ScrapingJob.created_at.desc()).limit(10).all()
-    return render_template('dashboard.html', tweets=tweets, jobs=recent_jobs)
+
+    return render_template(
+        "dashboard.html",
+        tweets=tweets,   # Use tweets.items in template
+        jobs=recent_jobs
+    )
 
 # --------------------  SCRAPING  --------------------
 @app.route('/start_scraping', methods=['POST'])
