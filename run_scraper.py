@@ -20,7 +20,7 @@ if not TW_USER or not TW_PASS:
     print("Please set TWITTER_USERNAME and TWITTER_PASSWORD environment variables.")
     sys.exit(1)
 
-from scraper.twitter_scraper import Twitter_Scraper
+from twitter_scraper import Twitter_Scraper
 
 scraper = Twitter_Scraper(
     username=TW_USER,

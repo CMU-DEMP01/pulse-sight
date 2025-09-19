@@ -136,7 +136,7 @@ function startScraping() {
 // Job status monitoring
 function startJobStatusMonitoring() {
     if (jobStatusInterval) clearInterval(jobStatusInterval);
-    jobStatusInterval = setInterval(checkJobStatus, 2000);
+    jobStatusInterval = setInterval(checkJobStatus, 1500);
     console.log('Started job status monitoring for job ID:', currentJobId);
 }
 
@@ -163,13 +163,25 @@ function checkJobStatus() {
                 return;
             }
             updateJobStatusDisplay(data);
+            // keep the start icon/spinner active while running
+            const startIcon = document.getElementById('searchIcon');
+            if (data.status === 'running' && startIcon) {
+                startIcon.classList.add('search-icon-active');
+            } else if (startIcon) {
+                startIcon.classList.remove('search-icon-active');
+            }
             if (['completed', 'failed'].includes(data.status)) {
                 stopJobStatusMonitoring();
                 currentJobId = null;
 
                 if (data.status === 'completed') {
                     showToast(`Scraping completed! Found ${data.total_tweets ?? 0} tweets.`, 'success');
-                    setTimeout(() => location.reload(), 2000);
+                    // Fetch the latest tweets and update Recent Tweets block without full reload
+                    refreshRecentTweets().catch(err => {
+                        console.error('Failed to refresh recent tweets:', err);
+                        // Fallback: full reload
+                        setTimeout(() => location.reload(), 1500);
+                    });
                 } else {
                     showToast(`Scraping failed: ${data.error_message || 'Unknown error'}`, 'error');
                 }
@@ -226,6 +238,68 @@ function updateJobCard(jobCard, jobData) {
     jobCard.className = `d-flex align-items-center mb-3 p-2 rounded border-start border-3 ${getJobStatusClass(jobData.status)}`;
     const statusText = jobCard.querySelector('.status-text');
     if (statusText) statusText.innerHTML = getJobStatusText(jobData);
+}
+
+// Replace Recent Tweets block with newest tweets from server
+async function refreshRecentTweets() {
+    const resp = await fetch('/search_tweets?per_page=50&page=1');
+    if (!resp.ok) throw new Error('Failed to fetch recent tweets');
+    const payload = await resp.json();
+    const tweets = payload.tweets || [];
+    const container = document.getElementById('tweetsContainer');
+    if (!container) return;
+
+    // Render a compact tweet card for each tweet
+    container.innerHTML = '';
+    if (tweets.length === 0) {
+        container.innerHTML = `<div class="text-center py-5">
+            <i class="fas fa-twitter fa-3x text-muted mb-3"></i>
+            <h5 class="text-muted">No tweets found</h5>
+            <p class="text-muted">Start a new scraping job to collect data</p>
+        </div>`;
+        return;
+    }
+
+    tweets.forEach(tweet => {
+        const div = document.createElement('div');
+        div.className = 'tweet-card mb-3 p-3 border rounded cursor-pointer';
+        div.setAttribute('onclick', `showTweetDetail(${tweet.id})`);
+
+        const profileImg = tweet.profile_img ?
+            `<img src="${tweet.profile_img}" class="rounded-circle me-3" width="48" height="48" alt="Profile">` :
+            `<div class="rounded-circle me-3 bg-secondary d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;"><i class="fas fa-user text-white"></i></div>`;
+
+        const verifiedBadge = tweet.verified ? `<i class="fas fa-check-circle text-primary me-2"></i>` : '';
+
+        div.innerHTML = `
+            <div class="d-flex">
+                ${profileImg}
+                <div class="flex-grow-1">
+                    <div class="d-flex align-items-center mb-1">
+                        <strong class="me-2">${escapeHtml(tweet.user)}</strong>
+                        ${verifiedBadge}
+                        <span class="text-muted">${escapeHtml(tweet.handle)}</span>
+                        <span class="text-muted ms-auto">${tweet.date_time ? new Date(tweet.date_time).toLocaleString() : ''}</span>
+                    </div>
+                    <p class="mb-2">${escapeHtml(tweet.content ? tweet.content.substring(0, 200) : '')}${tweet.content && tweet.content.length > 200 ? '...' : ''}</p>
+                    <div class="d-flex align-items-center text-muted small">
+                        <span class="me-3"><i class="fas fa-reply me-1"></i>${tweet.reply_cnt || 0}</span>
+                        <span class="me-3"><i class="fas fa-retweet me-1"></i>${tweet.retweet_cnt || 0}</span>
+                        <span class="me-3"><i class="fas fa-heart me-1"></i>${tweet.like_cnt || 0}</span>
+                    </div>
+                </div>
+            </div>`;
+
+        container.appendChild(div);
+    });
+}
+
+// Simple HTML escape to avoid injecting server data raw
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>"']/g, function (c) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
 }
 
 // Cancel a running or pending job

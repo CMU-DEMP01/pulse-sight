@@ -66,7 +66,9 @@ def run_scraping_job(job_id):
 
         kwargs = {
             'max_tweets': job.max_tweets,
-            'scrape_poster_details': True,
+            # poster details (hover cards) are expensive and often cause many pointer actions;
+            # run without poster detail extraction by default for background jobs to keep progress responsive.
+            'scrape_poster_details': False,
             'progress_callback': progress_cb
         }
         if job.search_type == 'username':

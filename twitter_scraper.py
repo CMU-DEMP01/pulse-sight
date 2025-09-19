@@ -432,7 +432,6 @@ class Twitter_Scraper:
     def get_driver(self):
         print("Setup WebDriver...")
         header = Headers().generate()["User-Agent"]
-
         browser_option = ChromeOptions()
         browser_option.add_argument("--no-sandbox")
         browser_option.add_argument("--disable-dev-shm-usage")
@@ -447,11 +446,20 @@ class Twitter_Scraper:
 
         # Headless only if explicitly requested
         if getattr(self, 'headless', False):
-            # Use modern headless flag where supported
+            # When running headless, use a mobile user-agent and smaller viewport
+            mobile_ua = (
+                "Mozilla/5.0 (Linux; Android 11; SM-G998B) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.5414.87 Mobile Safari/537.36"
+            )
+            # override the random header with a mobile UA to match the notebook scraper
+            browser_option.add_argument(f"--user-agent={mobile_ua}")
             try:
                 browser_option.add_argument("--headless=new")
             except Exception:
                 browser_option.add_argument("--headless")
+            # Use a mobile-like window size to influence responsive content
+            browser_option.add_argument('--window-size=412,915')
+            print("Headless mode: using mobile user-agent and mobile viewport")
         else:
             # Ensure a reasonable window size for visible browser
             browser_option.add_argument('--start-maximized')
